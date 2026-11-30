@@ -34,6 +34,11 @@ def load_spotify_tracks() -> pd.DataFrame:
     those few rows loadable (as "�") rather than crashing the whole 114k-row read.
     """
     df = pd.read_csv(SPOTIFY_TRACKS_CSV, index_col=0, encoding_errors="replace")
+    # Sort the whole file before dropping any row. The sort is not stable, so removing a row
+    # first changes which of two equally popular duplicates is kept below, and the deployed
+    # model and joined_train.parquet use the track_ids this order keeps. A retrain can add
+    # a tie-break: sort_values(["popularity", "track_id"], ..., kind="stable").
+    df = df.sort_values("popularity", ascending=False)
     df["primary_artist"] = df["artists"].map(primary_artist)
     # A row with no artist or no title can be neither shown nor joined, and its key would
     # have an empty part that collides with unrelated rows. The committed CSV has one.
@@ -41,7 +46,7 @@ def load_spotify_tracks() -> pd.DataFrame:
     df = df.loc[has_names]
     df["join_key"] = [join_key(a, t) for a, t in zip(df["primary_artist"], df["track_name"])]
     # Multiple entries can share a join_key (e.g. re-releases); keep the most popular.
-    df = df.sort_values("popularity", ascending=False).drop_duplicates("join_key")
+    df = df.drop_duplicates("join_key")
     return df.reset_index(drop=True)
 
 
