@@ -63,7 +63,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --no-progress --verbose README.md CHECKLIST.md reports/case_study.md reports/presentation.html
+          args: --offline --no-progress --verbose README.md reports/case_study.md reports/presentation.html
           fail: true
           jobSummary: true
 

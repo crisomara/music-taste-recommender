@@ -175,7 +175,6 @@ reports/
   case_study.md             # full technical writeup
   figures/                  # every chart, exported from the notebooks
 Dockerfile                  # containerizes api/
-CHECKLIST.md                 # portfolio-readiness checklist for this project
 ```
 
 ## Setup
