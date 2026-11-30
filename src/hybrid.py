@@ -50,6 +50,8 @@ class HybridRecommender:
         used for the content-based fallback when collaborative filtering has
         insufficient signal. Returns join_keys throughout, matching the collaborative
         layer's catalog and the evaluation harness's held-out sets."""
+        if k < 1:
+            raise ValueError(f"k must be at least 1, got {k}")
         uidx = self.collaborative.user_to_idx.get(user_id)
         n_interactions = (
             self.collaborative.user_items[uidx].nnz if uidx is not None else 0

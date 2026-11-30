@@ -19,6 +19,8 @@ class ContentBasedRecommender:
 
     def similar_to(self, track_id: str, k: int = 10) -> list[tuple[str, float]]:
         """Return up to k (track_id, similarity) pairs most similar to the given track."""
+        if k < 1:
+            raise ValueError(f"k must be at least 1, got {k}")
         idx = self._id_to_idx.get(track_id)
         if idx is None:
             return []

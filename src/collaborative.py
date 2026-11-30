@@ -50,11 +50,20 @@ class ALSRecommender:
         return self
 
     def recommend(self, user_id, k: int = 10) -> list:
-        """Ordered list of item ids recommended for the given user."""
+        """Ordered list of up to k item ids the given user has not played yet."""
+        if k < 1:
+            raise ValueError(f"k must be at least 1, got {k}")
         uidx = self.user_to_idx.get(user_id)
         if uidx is None:
             return []
+        played = self.user_items[uidx]
+        # implicit pads its answer with repeats and already-played items when N is larger
+        # than what is left to recommend, so never ask for more than that.
+        n_unplayed = len(self.item_to_idx) - played.nnz
+        if n_unplayed < 1:
+            return []
         ids, _scores = self.model.recommend(
-            uidx, self.user_items[uidx], N=k, filter_already_liked_items=True
+            uidx, played, N=min(k, n_unplayed), filter_already_liked_items=True
         )
-        return [self.idx_to_item[i] for i in ids]
+        played_ids = set(played.indices.tolist())
+        return [self.idx_to_item[i] for i in ids.tolist() if i not in played_ids]

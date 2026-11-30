@@ -194,7 +194,9 @@ full writeup and `reports/presentation.html` for the plain-language version.
 uvicorn api.main:app --reload
 ```
 
-Then open `http://localhost:8000/docs` for interactive OpenAPI docs. On first request,
+Then open `http://localhost:8000/docs` for interactive OpenAPI docs. The count parameters
+(`k` on `/recommend` and `/similar`, `n` on `/users/sample` and `/tracks/sample`) accept 1
+to 100; any other value gets a 422 with the reason. On first request,
 `src/artifacts.py` downloads the trained model from Hugging Face Hub if it isn't already
 present locally (from having run the notebooks) — no manual setup needed either way.
 

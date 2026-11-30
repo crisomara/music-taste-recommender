@@ -58,6 +58,25 @@ def test_als_recommends_unseen_known_items(als):
     assert als.recommend("nobody") == []
 
 
+def test_als_never_pads_a_large_k(als):
+    # implicit used to fill a too-large N with repeats and tracks the user already played.
+    recs = als.recommend("user0", k=10_000)
+    played = {als.idx_to_item[i] for i in als.user_items[als.user_to_idx["user0"]].indices}
+    assert len(recs) == len(set(recs))
+    assert not set(recs) & played
+    assert len(recs) == len(als.item_to_idx) - len(played)
+
+
+@pytest.mark.parametrize("k", [0, -1])
+def test_recommenders_refuse_k_below_one(als, hybrid, k):
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        als.recommend("user0", k=k)
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        hybrid.content.similar_to("t0", k=k)
+    with pytest.raises(ValueError, match="k must be at least 1"):
+        hybrid.recommend_for_user("sparse_user", "t1", k=k)
+
+
 def test_hybrid_uses_collaborative_for_active_users(hybrid, als):
     assert hybrid.recommend_for_user("user0", None, k=3) == als.recommend("user0", k=3)
 
@@ -119,3 +138,34 @@ def test_similar(client):
     assert len(body["similar"]) == 4
     assert all(-1.0 <= s["similarity"] <= 1.0 for s in body["similar"])
     assert client.get("/similar/nope").status_code == 404
+
+
+ROUTES_WITH_A_COUNT = [
+    ("/users/sample", "n"),
+    ("/tracks/sample", "n"),
+    ("/recommend/user0", "k"),
+    ("/recommend/sparse_user", "k"),
+    ("/similar/t2", "k"),
+]
+
+
+@pytest.mark.parametrize("path, param", ROUTES_WITH_A_COUNT)
+@pytest.mark.parametrize("value", [0, -1, 101, 100_000])
+def test_out_of_range_k_and_n_are_refused_with_422(client, path, param, value):
+    # Before the bounds: 0 and -1 gave a 500 (or one item from /similar), 100000 gave 100000 items.
+    resp = client.get(path, params={param: value})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["loc"] == ["query", param]
+
+
+@pytest.mark.parametrize("path, param", ROUTES_WITH_A_COUNT)
+@pytest.mark.parametrize("value", [1, 100])
+def test_k_and_n_at_the_bounds_are_accepted(client, path, param, value):
+    assert client.get(path, params={param: value}).status_code == 200
+
+
+def test_recommend_with_the_largest_k_has_no_padding(client, tracks):
+    # Before the fix, k=100 on this 12-track catalogue returned 100 items, mostly repeats.
+    recs = client.get("/recommend/user0", params={"k": 100}).json()["recommendations"]
+    keys = [r["join_key"] for r in recs]
+    assert 0 < len(keys) == len(set(keys)) <= len(tracks)
