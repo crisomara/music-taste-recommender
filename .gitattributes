@@ -1,0 +1,3 @@
+# Count the code, not the write-ups, in GitHub's language bar.
+*.ipynb linguist-documentation
+reports/presentation.html linguist-documentation
