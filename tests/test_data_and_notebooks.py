@@ -16,6 +16,13 @@ def test_load_spotify_tracks():
     assert df["join_key"].is_unique
     assert set(AUDIO_FEATURES) <= set(df.columns)
     assert df[AUDIO_FEATURES].notna().all().all()
+    assert df[["artists", "track_name"]].notna().all().all()
+    # No key with an empty artist or title half, so no unrelated tracks merged into one.
+    parts = df["join_key"].str.split(r"\|\|\|", regex=True, expand=True)
+    assert (parts[0] != "").all() and (parts[1] != "").all()
+    # Non-Latin titles used to normalise to "", so 92 Jay Chou songs shared one key.
+    jay_chou = set(df.loc[df["primary_artist"] == "Jay Chou", "track_name"])
+    assert {"青花瓷", "晴天", "一路向北"} <= jay_chou
 
 
 @pytest.mark.parametrize("path", sorted((ROOT / "notebooks").glob("*.ipynb")), ids=lambda p: p.name)

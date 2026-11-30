@@ -17,7 +17,10 @@ behavior, and reports what happened — including the parts that didn't go as ex
 
 - **Spotify Tracks Dataset**: 114,000 tracks (77,134 after deduplication), with audio
   features (danceability, energy, valence, tempo, acousticness, etc.), genre, and
-  popularity. A curated, genre-queried sample — not an exhaustive catalog.
+  popularity. A curated, genre-queried sample — not an exhaustive catalog. The 77,134 is
+  what the analysis below ran on. The name normalisation then turned non-Latin titles
+  and artists into empty strings, which merged 3,583 distinct artist and title pairs into
+  740 entries; the current loader keeps them apart and returns 80,051 tracks.
 - **LastFM-1K**: 13.4 million real listening events from ~792 users, 2005–2013 (bulk of
   activity 2008–2009), covering 740,932 distinct tracks.
 

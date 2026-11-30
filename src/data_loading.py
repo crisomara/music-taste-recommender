@@ -25,6 +25,10 @@ def load_spotify_tracks() -> pd.DataFrame:
     """
     df = pd.read_csv(SPOTIFY_TRACKS_CSV, index_col=0, encoding_errors="replace")
     df["primary_artist"] = df["artists"].map(primary_artist)
+    # A row with no artist or no title can be neither shown nor joined, and its key would
+    # have an empty part that collides with unrelated rows. The committed CSV has one.
+    has_names = (df["primary_artist"] != "") & df["track_name"].fillna("").str.strip().ne("")
+    df = df.loc[has_names]
     df["join_key"] = [
         join_key(a, t) for a, t in zip(df["primary_artist"], df["track_name"])
     ]

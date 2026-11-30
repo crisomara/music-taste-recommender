@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from src import data_loading
 from src.content_based import ContentBasedRecommender
 from src.data_loading import AUDIO_FEATURES, build_joined_interactions
 from src.evaluation import (
@@ -30,11 +31,14 @@ def make_tracks(n: int = 6, seed: int = 0) -> pd.DataFrame:
     "raw, expected",
     [
         ("Beyoncé", "beyonce"),
+        ("Corazón", "corazon"),
+        ("Don’t Stop", "dont stop"),
         ("Song Title (Live at Wembley)", "song title"),
         ("Track feat. Somebody Else", "track"),
         ("Hello, World!", "hello world"),
         ("  Many   spaces  ", "many spaces"),
         ("", ""),
+        ("   ", ""),
         (None, ""),
     ],
 )
@@ -42,10 +46,53 @@ def test_normalize_name(raw, expected):
     assert normalize_name(raw) == expected
 
 
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("青花瓷", "青花瓷"),
+        ("カワキヲアメク", "カワキヲアメク"),
+        ("Кино", "кино"),
+        ("Ay Tenli Kadın", "ay tenli kadın"),
+        ("[Alexandros]", "alexandros"),
+        ("FT Island", "ft island"),
+        ("!!!", "!!!"),
+    ],
+)
+def test_normalize_name_keeps_non_latin_letters_and_never_empties_a_name(raw, expected):
+    # Used to encode to ASCII, which turned every non-Latin name into "".
+    assert normalize_name(raw) == expected
+
+
 def test_primary_artist_and_join_key():
     assert primary_artist("Burna Boy;Ed Sheeran") == "Burna Boy"
     assert primary_artist(float("nan")) == ""
     assert join_key("Burna Boy", "Last Last (Remix)") == "burna boy|||last last"
+
+
+def test_join_key_keeps_two_non_latin_titles_by_one_artist_apart():
+    a, b = join_key("Jay Chou", "青花瓷"), join_key("Jay Chou", "晴天")
+    assert a != b
+    assert not a.endswith("|||") and not b.endswith("|||")
+
+
+def test_load_spotify_tracks_dedups_without_dropping_non_latin_tracks(tmp_path, monkeypatch):
+    csv = tmp_path / "dataset.csv"
+    pd.DataFrame({
+        "track_id": ["a", "b", "c", "d", "e", "f"],
+        "artists": ["Jay Chou", "Jay Chou", "Banda Cuisillos", "Banda Cuisillos", None, "[Alexandros]"],
+        "track_name": ["青花瓷", "晴天", "Corazón", "Corazon", None, "ワタリドリ"],
+        "popularity": [60, 70, 50, 40, 0, 55],
+    }).to_csv(csv, encoding="utf-8")
+    monkeypatch.setattr(data_loading, "SPOTIFY_TRACKS_CSV", csv)
+
+    df = data_loading.load_spotify_tracks()
+
+    # "d" is a real duplicate of "c" (same artist and title once accents are stripped) and
+    # "e" has no names; the two Chinese titles and the Japanese one are distinct tracks.
+    assert sorted(df["track_id"]) == ["a", "b", "c", "f"]
+    assert df["join_key"].is_unique
+    parts = df["join_key"].str.split(r"\|\|\|", regex=True, expand=True)
+    assert (parts[0] != "").all() and (parts[1] != "").all()
 
 
 # --- splitting -------------------------------------------------------------------
