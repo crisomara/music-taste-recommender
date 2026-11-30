@@ -38,7 +38,7 @@ def make_tracks(n: int = 6, seed: int = 0) -> pd.DataFrame:
     [
         ("Beyoncé", "beyonce"),
         ("Corazón", "corazon"),
-        ("Don’t Stop", "dont stop"),
+        ("“Hello” World", "hello world"),
         ("Song Title (Live at Wembley)", "song title"),
         ("Track feat. Somebody Else", "track"),
         ("Hello, World!", "hello world"),

@@ -20,7 +20,12 @@ behavior, and reports what happened — including the parts that didn't go as ex
   popularity. A curated, genre-queried sample — not an exhaustive catalog. The 77,134 is
   what the analysis below ran on. The name normalisation then turned non-Latin titles
   and artists into empty strings, which merged 3,583 distinct artist and title pairs into
-  740 entries; the current loader keeps them apart and returns 80,051 tracks.
+  740 entries; the current loader keeps them apart and returns 80,051 tracks. The same
+  bug acted on the LastFM side of the join: 32,352 of the 1,185,414 matched events below
+  (2.7%, from 163 users) matched on a key with an empty artist or title, almost all of
+  them falsely. 24,880 of those are on the key with both halves empty, which joined any
+  non-Latin artist and title to one arbitrary Spotify track. The 8.87% and 1.29% coverage
+  figures and the trained model include these matches until the join is rerun.
 - **LastFM-1K**: 13.4 million real listening events from ~792 users, 2005–2013 (bulk of
   activity 2008–2009), covering 740,932 distinct tracks.
 
