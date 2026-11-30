@@ -1,4 +1,6 @@
 """ensure_artifacts: no download when files exist, and a mocked Hub download otherwise."""
+
+import re
 import sys
 import types
 
@@ -24,8 +26,8 @@ def test_missing_artifacts_are_fetched_from_hub(tmp_path, monkeypatch):
     monkeypatch.setattr(artifacts, "INTERACTIONS_DIR", target_dir)
     calls = []
 
-    def fake_download(repo_id, filename, repo_type):
-        calls.append((repo_id, filename, repo_type))
+    def fake_download(repo_id, filename, repo_type, revision=None):
+        calls.append((repo_id, filename, repo_type, revision))
         path = cache / filename
         path.write_bytes(b"artifact")
         return str(path)
@@ -33,5 +35,10 @@ def test_missing_artifacts_are_fetched_from_hub(tmp_path, monkeypatch):
     monkeypatch.setitem(sys.modules, "huggingface_hub", types.SimpleNamespace(hf_hub_download=fake_download))
     out = artifacts.ensure_artifacts([artifacts.LARGE_CATALOG_FILE])
     assert out == target_dir
-    assert calls == [(artifacts.HF_REPO_ID, artifacts.LARGE_CATALOG_FILE, "model")]
+    assert calls == [(artifacts.HF_REPO_ID, artifacts.LARGE_CATALOG_FILE, "model", artifacts.HF_REVISION)]
     assert (target_dir / artifacts.LARGE_CATALOG_FILE).read_bytes() == b"artifact"
+
+
+def test_downloads_are_pinned_to_one_hub_commit():
+    # Without a revision the API would unpickle whatever was uploaded to the Hub repo last.
+    assert re.fullmatch(r"[0-9a-f]{40}", artifacts.HF_REVISION)

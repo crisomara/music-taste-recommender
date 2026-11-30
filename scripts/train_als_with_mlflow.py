@@ -9,6 +9,7 @@ Usage:
     python scripts/train_als_with_mlflow.py
     mlflow ui   # then open http://localhost:5000
 """
+
 from __future__ import annotations
 
 import pickle
@@ -38,20 +39,26 @@ def main() -> None:
     mlflow.set_experiment("music-taste-recommender-als")
 
     with mlflow.start_run():
-        mlflow.log_params({
-            "factors": FACTORS,
-            "regularization": REGULARIZATION,
-            "iterations": ITERATIONS,
-            "random_state": RANDOM_STATE,
-            "k": K,
-        })
+        mlflow.log_params(
+            {
+                "factors": FACTORS,
+                "regularization": REGULARIZATION,
+                "iterations": ITERATIONS,
+                "random_state": RANDOM_STATE,
+                "k": K,
+            }
+        )
 
         print("Loading interactions...")
         interactions = pd.read_parquet(INTERACTIONS_DIR / "lastfm_1k_train.parquet")
 
         train, test = temporal_split(
-            interactions, user_col="user_id", item_col="join_key",
-            timestamp_col="timestamp", test_frac=0.2, min_events_per_user=5,
+            interactions,
+            user_col="user_id",
+            item_col="join_key",
+            timestamp_col="timestamp",
+            test_frac=0.2,
+            min_events_per_user=5,
         )
         held_out = held_out_as_dict(test, "user_id", "join_key")
         mlflow.log_metric("train_events", len(train))
@@ -60,8 +67,10 @@ def main() -> None:
 
         print("Fitting ALS...")
         als = ALSRecommender(
-            factors=FACTORS, regularization=REGULARIZATION,
-            iterations=ITERATIONS, random_state=RANDOM_STATE,
+            factors=FACTORS,
+            regularization=REGULARIZATION,
+            iterations=ITERATIONS,
+            random_state=RANDOM_STATE,
         )
         als.fit(train, user_col="user_id", item_col="join_key")
 

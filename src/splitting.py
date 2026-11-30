@@ -4,6 +4,7 @@ A random split would leak future listens into training and inflate scores. Split
 each user's history by timestamp (train on their earlier plays, hold out their most
 recent ones) is the standard, defensible approach for implicit-feedback recommenders.
 """
+
 from __future__ import annotations
 
 import pandas as pd
@@ -32,9 +33,7 @@ def temporal_split(
 
     counts = events.groupby(user_col).size()
     keep_users = counts[counts >= min_events_per_user].index
-    events = events[events[user_col].isin(keep_users)].sort_values(
-        [user_col, timestamp_col], kind="mergesort"
-    )
+    events = events[events[user_col].isin(keep_users)].sort_values([user_col, timestamp_col], kind="mergesort")
 
     train_parts, test_parts = [], []
     for _, group in events.groupby(user_col, sort=False):

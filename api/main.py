@@ -3,18 +3,25 @@
 Loads the artifacts already trained in notebooks/ (see README) and reuses the same
 src/ classes the notebooks use — no modeling logic is duplicated here.
 """
+
 from __future__ import annotations
 
 import pickle
 import random
 from pathlib import Path
+from typing import Annotated
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 
 from api.schemas import (
-    HealthResponse, Recommendation, RecommendResponse, SampleTrack,
-    SampleUser, SimilarResponse, SimilarTrack,
+    HealthResponse,
+    Recommendation,
+    RecommendResponse,
+    SampleTrack,
+    SampleUser,
+    SimilarResponse,
+    SimilarTrack,
 )
 from src.artifacts import ensure_artifacts
 from src.content_based import ContentBasedRecommender
@@ -30,6 +37,12 @@ app = FastAPI(
 )
 
 _state: dict = {}
+
+# Upper bound on k and n for every route. Out-of-range values get a 422 from FastAPI
+# instead of reaching the recommenders (k=0 used to give a 500, k=100000 returned
+# 100,000 padded items).
+MAX_RESULTS = 100
+ResultCount = Annotated[int, Query(ge=1, le=MAX_RESULTS)]
 
 
 def _split_join_key(join_key: str) -> tuple[str, str]:
@@ -49,9 +62,7 @@ def load_artifacts() -> None:
     track_lookup = tracks.set_index("track_id")[["track_name", "artists"]]
 
     joined = pd.read_parquet(interactions_dir / "joined_train.parquet")
-    last_track_per_user = (
-        joined.sort_values("timestamp").groupby("user_id")["track_id"].last().to_dict()
-    )
+    last_track_per_user = joined.sort_values("timestamp").groupby("user_id")["track_id"].last().to_dict()
 
     hybrid = HybridRecommender(als, cbr, track_id_to_join_key, min_interactions_for_cf=5)
 
@@ -77,7 +88,7 @@ def health() -> HealthResponse:
 
 
 @app.get("/users/sample", response_model=list[SampleUser])
-def sample_users(n: int = 20) -> list[SampleUser]:
+def sample_users(n: ResultCount = 20) -> list[SampleUser]:
     """Returns real user IDs the ALS model was trained on — use one of these to call
     /recommend/{user_id}, since the model has no signal for unknown users."""
     users = list(_state["als"].user_to_idx.keys())
@@ -86,18 +97,17 @@ def sample_users(n: int = 20) -> list[SampleUser]:
 
 
 @app.get("/tracks/sample", response_model=list[SampleTrack])
-def sample_tracks(n: int = 20) -> list[SampleTrack]:
+def sample_tracks(n: ResultCount = 20) -> list[SampleTrack]:
     """Returns real Spotify track IDs with names — use one to call /similar/{track_id}."""
     tracks = _state["tracks"]
     sample = tracks.sample(min(n, len(tracks)))
     return [
-        SampleTrack(track_id=row.track_id, track_name=row.track_name, artist=row.artists)
-        for row in sample.itertuples()
+        SampleTrack(track_id=row.track_id, track_name=row.track_name, artist=row.artists) for row in sample.itertuples()
     ]
 
 
 @app.get("/recommend/{user_id}", response_model=RecommendResponse)
-def recommend(user_id: str, k: int = 10) -> RecommendResponse:
+def recommend(user_id: str, k: ResultCount = 10) -> RecommendResponse:
     if user_id not in _state["als"].user_to_idx:
         raise HTTPException(404, f"Unknown user_id '{user_id}'. See /users/sample.")
     seed_track_id = _state["last_track_per_user"].get(user_id)
@@ -110,7 +120,7 @@ def recommend(user_id: str, k: int = 10) -> RecommendResponse:
 
 
 @app.get("/similar/{track_id}", response_model=SimilarResponse)
-def similar(track_id: str, k: int = 10) -> SimilarResponse:
+def similar(track_id: str, k: ResultCount = 10) -> SimilarResponse:
     track_lookup = _state["track_lookup"]
     if track_id not in track_lookup.index:
         raise HTTPException(404, f"Unknown track_id '{track_id}'. See /tracks/sample.")

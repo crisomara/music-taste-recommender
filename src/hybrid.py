@@ -7,6 +7,7 @@ interaction threshold) — this is the standard cold-start cascade pattern, not 
 technique, and is evaluated against both single-method baselines to prove it's worth
 the added complexity.
 """
+
 from __future__ import annotations
 
 from .collaborative import ALSRecommender
@@ -43,26 +44,21 @@ class HybridRecommender:
                 break
         return out
 
-    def recommend_for_user(
-        self, user_id, seed_track_id: str | None, k: int = 10
-    ) -> list[str]:
+    def recommend_for_user(self, user_id, seed_track_id: str | None, k: int = 10) -> list[str]:
         """seed_track_id is a Spotify track_id (e.g. user's most recent matched play),
         used for the content-based fallback when collaborative filtering has
         insufficient signal. Returns join_keys throughout, matching the collaborative
         layer's catalog and the evaluation harness's held-out sets."""
+        if k < 1:
+            raise ValueError(f"k must be at least 1, got {k}")
         uidx = self.collaborative.user_to_idx.get(user_id)
-        n_interactions = (
-            self.collaborative.user_items[uidx].nnz if uidx is not None else 0
-        )
+        n_interactions = self.collaborative.user_items[uidx].nnz if uidx is not None else 0
 
         if n_interactions >= self.min_interactions_for_cf:
             recs = self.collaborative.recommend(user_id, k=k)
             if len(recs) >= k or seed_track_id is None:
                 return recs
-            fallback = [
-                jk for jk in self._content_as_join_keys(seed_track_id, k * 2)
-                if jk not in recs
-            ]
+            fallback = [jk for jk in self._content_as_join_keys(seed_track_id, k * 2) if jk not in recs]
             return (recs + fallback)[:k]
 
         if seed_track_id is None:

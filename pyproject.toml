@@ -10,6 +10,11 @@ target-version = "py311"
 line-length = 120
 extend-include = ["*.ipynb"]
 
+[tool.ruff.format]
+# The notebooks are committed with their outputs; reformatting their cells would make the
+# sources differ from what produced those outputs. They are still linted.
+exclude = ["notebooks/*.ipynb"]
+
 [tool.ruff.lint]
 # Ruff defaults plus pycodestyle warnings and bugbear.
 select = ["E4", "E7", "E9", "F", "W", "B"]
