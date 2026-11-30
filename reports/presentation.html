@@ -418,7 +418,7 @@
     <section class="track" id="approaches">
       <div class="track-head"><span class="num">03</span><h2>Two ways to recommend</h2></div>
       <div class="prose">
-        <p>We built both approaches in full, then measured each one the same way: hide each listener's most recent plays, ask the model to predict them, and check how often it's right.</p>
+        <p>We built both approaches in full, then tested each one on the same hidden plays: hide each listener's most recent plays, ask the model to predict them, and check how often it's right.</p>
       </div>
       <div class="two-col">
         <div class="approach-card">
@@ -437,7 +437,7 @@
     <section class="track" id="method">
       <div class="track-head"><span class="num">04</span><h2>How we tested it</h2></div>
       <div class="prose">
-        <p>A comparison is only trustworthy if every method is judged the same way. Here's the standard we held all four to:</p>
+        <p>Here is how all four were tested, and the one place the rules differed:</p>
       </div>
       <div class="two-col" style="grid-template-columns: 1fr; gap: 0.9rem;">
         <div class="approach-card">
@@ -458,7 +458,7 @@
         <div class="approach-card">
           <span class="tag">Full scale, not a demo sample</span>
           <h3>Tested against the whole catalog</h3>
-          <p>Scores are measured across all 657,551 songs in the listening data, not a hand-picked slice. Catalog reach and variety are rougher measures than the other two; the technical case study explains why.</p>
+          <p>Scores are measured across all 657,551 songs in the training plays (the test catalog), not a hand-picked slice. Catalog reach and variety are rougher measures than the other two; the technical case study explains why.</p>
         </div>
       </div>
       <div class="callout">
@@ -520,7 +520,7 @@
     <section class="track" id="means">
       <div class="track-head"><span class="num">07</span><h2>What it means</h2></div>
       <div class="prose">
-        <p><strong>"Just play popular" gets the higher raw hit rate</strong>, but it is also credited when a listener replays a hit they already knew, which match by habits is never allowed to suggest. <strong>Match by habits finds slightly more of what listeners go on to play</strong>, but the gap is tiny (0.0002 on the discovery rate) and the two were not scored under the same rule, so this test does not pick a winner. What it does show is breadth: match by habits spreads its suggestions across 0.5% of the library, while "just play popular" shows everyone the same 10 songs. The next step is to score both under one rule, with error bars.</p>
+        <p><strong>"Just play popular" gets the higher raw hit rate</strong>, but it is also credited when a listener replays a hit they already knew, which match by habits is never allowed to suggest. <strong>Match by habits finds slightly more of what listeners go on to play</strong>, but the gap is tiny (0.02 percentage points on the discovery rate, 0.11% against 0.13%) and the two were not scored under the same rule, so this test does not pick a winner. What it does show is breadth: match by habits spreads its suggestions across 0.5% of the library, while "just play popular" shows everyone the same 10 songs. The next step is to score both under one rule, with error bars.</p>
         <p>The clearest opportunity ahead is the cold start case, new listeners and new songs with no history yet, which is exactly where "match by sound" is designed to carry the weight the habits based model can't. Proving that out is the natural next test.</p>
       </div>
       <table class="plain">

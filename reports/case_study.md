@@ -81,20 +81,24 @@ breadth: across the 792 listeners ALS recommended 0.52% of the 657,551-item cata
 while the popularity baseline recommended the same 10 tracks to everyone.
 
 **Two columns to read with care.** Catalog coverage counts the distinct recommended
-items and divides by the 657,551 items in the listening catalog. The content-based row
+items and divides by the 657,551 items in the training plays. The content-based row
 recommends tracks from the Spotify catalog, and at most 9,544 of its 77,134 tracks appear
 anywhere in the listening log (`figures/join_coverage.json`), so its 0.93% is not
-coverage of the same catalog. Diversity uses only recommended tracks that have audio
-features, a list with fewer than two such tracks scores 0 and is still averaged in
+coverage of the same catalog. Popularity and ALS both recommend from those 657,551 items,
+so the coverage column can compare the two of them, but it cannot place the content-based
+row against the others. Diversity uses only recommended tracks that have audio features,
+a list with fewer than two such tracks scores 0 and is still averaged in
 (`src/evaluation.py`, notebook 04), and the popularity figure is one list repeated for
-every listener. Neither column supports ranking the methods.
+every listener, so the diversity column cannot rank any of the rows.
 
 **Content-based alone scored far lower than the others** (precision@10 of 0.0023). This
-is not because listeners lacked a seed track: 785 of the 792 held-out listeners have one
-(notebook 04 output). A likely reason, not tested here, is the catalog it recommends
-from. Its suggestions come from the 77,134-track Spotify catalog, and at most 9,544 of
-those tracks appear anywhere in the listening log, so most of what it suggests can never
-match a held-out play. The seed is also each listener's last matched play over their full
+is not because listeners lacked a seed track: at least 781 of the 792 held-out listeners
+have one. Notebook 04 prints 785, but that counts every listener with a matched play,
+including any who were dropped from the test for having fewer than 5 plays (at most four:
+notebook 03 loads 13,365,803 plays and keeps 13,365,799). A likely reason, not tested
+here, is the catalog it recommends from. Its suggestions come from the 77,134-track
+Spotify catalog, and at most 9,544 of those tracks appear anywhere in the listening log,
+so most of what it suggests can never match a held-out play. The seed is also each listener's last matched play over their full
 history, held-out window included (notebook 04), which can only help this row. The number
 therefore says little about audio similarity as a method; it mostly reflects how little
 the two datasets overlap.
@@ -135,8 +139,9 @@ scales and cannot be ranked against each other.
 
 `scripts/genre_drivers.py` redoes the comparison on one scale. For each feature it
 computes eta squared, the share of the feature's variance that lies between genres, over
-the 77,134 deduplicated tracks and 114 genres (values in `figures/05_genre_drivers.csv`,
-chart in `figures/05_genre_drivers.png`):
+the 77,134 deduplicated tracks and 114 genres that notebook 02 used (values in
+`figures/05_genre_drivers.csv`, chart in `figures/05_genre_drivers.png`, both from that
+77,134-track run):
 
 | Feature | Share of variance between genres |
 |---|---|
