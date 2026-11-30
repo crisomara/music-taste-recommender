@@ -10,6 +10,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 INTERACTIONS_DIR = PROJECT_ROOT / "data" / "raw" / "interactions"
 
 HF_REPO_ID = "ChrisOmara/music-taste-recommender-artifacts"
+# Commit of HF_REPO_ID to download from. Pinned so that a later upload to the Hub repo
+# cannot change what the API unpickles; to ship new artifacts, upload them and update this.
+HF_REVISION = "ffba9aa18a956b35258f966ef2764a7f7d62259e"
 ARTIFACT_FILES = ["als_model.pkl", "joined_train.parquet"]
 LARGE_CATALOG_FILE = "large_catalog.parquet"
 
@@ -28,7 +31,7 @@ def ensure_artifacts(filenames: list[str] | None = None) -> Path:
 
     for filename in missing:
         downloaded_path = hf_hub_download(
-            repo_id=HF_REPO_ID, filename=filename, repo_type="model"
+            repo_id=HF_REPO_ID, filename=filename, repo_type="model", revision=HF_REVISION
         )
         target = INTERACTIONS_DIR / filename
         if not target.exists():
