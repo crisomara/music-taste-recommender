@@ -1,4 +1,5 @@
 """Collaborative filtering via ALS (implicit feedback) over the LastFM-1K play data."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -62,8 +63,6 @@ class ALSRecommender:
         n_unplayed = len(self.item_to_idx) - played.nnz
         if n_unplayed < 1:
             return []
-        ids, _scores = self.model.recommend(
-            uidx, played, N=min(k, n_unplayed), filter_already_liked_items=True
-        )
+        ids, _scores = self.model.recommend(uidx, played, N=min(k, n_unplayed), filter_already_liked_items=True)
         played_ids = set(played.indices.tolist())
         return [self.idx_to_item[i] for i in ids.tolist() if i not in played_ids]

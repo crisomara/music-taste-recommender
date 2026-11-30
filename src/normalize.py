@@ -9,6 +9,7 @@ Accents on Latin letters are stripped ("Beyoncé" -> "beyonce"), but letters and
 from every other script are kept, so "Jay Chou - 青花瓷" and "Jay Chou - 晴天" stay two
 different keys instead of both collapsing to "jay chou|||".
 """
+
 import re
 import unicodedata
 

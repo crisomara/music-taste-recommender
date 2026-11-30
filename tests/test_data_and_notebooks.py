@@ -1,4 +1,5 @@
 """Checks against files committed to the repo: the Spotify tracks CSV and the notebooks."""
+
 from pathlib import Path
 
 import nbformat

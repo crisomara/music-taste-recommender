@@ -1,4 +1,5 @@
 """Content-based recommender: cosine similarity over standardized audio features."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -24,9 +25,7 @@ class ContentBasedRecommender:
         idx = self._id_to_idx.get(track_id)
         if idx is None:
             return []
-        sims = cosine_similarity(
-            self.feature_matrix[idx : idx + 1], self.feature_matrix
-        )[0]
+        sims = cosine_similarity(self.feature_matrix[idx : idx + 1], self.feature_matrix)[0]
         order = np.argsort(-sims)
         results = []
         for i in order:
@@ -47,7 +46,4 @@ class ContentBasedRecommender:
 
     def feature_lookup(self) -> dict:
         """track_id -> standardized feature vector, for diversity metrics."""
-        return {
-            tid: self.feature_matrix[i]
-            for i, tid in enumerate(self.tracks["track_id"])
-        }
+        return {tid: self.feature_matrix[i] for i, tid in enumerate(self.tracks["track_id"])}

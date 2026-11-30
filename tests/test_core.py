@@ -1,4 +1,5 @@
 """Unit tests for the pure-Python pieces of src/ (no network, no trained artifacts)."""
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -7,7 +8,11 @@ from src import data_loading
 from src.content_based import ContentBasedRecommender
 from src.data_loading import AUDIO_FEATURES, build_joined_interactions
 from src.evaluation import (
-    catalog_coverage, evaluate_model, intra_list_diversity, precision_at_k, recall_at_k,
+    catalog_coverage,
+    evaluate_model,
+    intra_list_diversity,
+    precision_at_k,
+    recall_at_k,
 )
 from src.normalize import join_key, normalize_name, primary_artist
 from src.splitting import held_out_as_dict, temporal_split
@@ -26,6 +31,7 @@ def make_tracks(n: int = 6, seed: int = 0) -> pd.DataFrame:
 
 
 # --- normalize -------------------------------------------------------------------
+
 
 @pytest.mark.parametrize(
     "raw, expected",
@@ -77,12 +83,14 @@ def test_join_key_keeps_two_non_latin_titles_by_one_artist_apart():
 
 def test_load_spotify_tracks_dedups_without_dropping_non_latin_tracks(tmp_path, monkeypatch):
     csv = tmp_path / "dataset.csv"
-    pd.DataFrame({
-        "track_id": ["a", "b", "c", "d", "e", "f"],
-        "artists": ["Jay Chou", "Jay Chou", "Banda Cuisillos", "Banda Cuisillos", None, "[Alexandros]"],
-        "track_name": ["青花瓷", "晴天", "Corazón", "Corazon", None, "ワタリドリ"],
-        "popularity": [60, 70, 50, 40, 0, 55],
-    }).to_csv(csv, encoding="utf-8")
+    pd.DataFrame(
+        {
+            "track_id": ["a", "b", "c", "d", "e", "f"],
+            "artists": ["Jay Chou", "Jay Chou", "Banda Cuisillos", "Banda Cuisillos", None, "[Alexandros]"],
+            "track_name": ["青花瓷", "晴天", "Corazón", "Corazon", None, "ワタリドリ"],
+            "popularity": [60, 70, 50, 40, 0, 55],
+        }
+    ).to_csv(csv, encoding="utf-8")
     monkeypatch.setattr(data_loading, "SPOTIFY_TRACKS_CSV", csv)
 
     df = data_loading.load_spotify_tracks()
@@ -97,13 +105,16 @@ def test_load_spotify_tracks_dedups_without_dropping_non_latin_tracks(tmp_path, 
 
 # --- splitting -------------------------------------------------------------------
 
+
 def test_temporal_split_holds_out_latest_and_drops_sparse_users():
-    events = pd.DataFrame({
-        "user": ["a"] * 10 + ["b"] * 2,
-        "item": [f"i{i}" for i in range(10)] + ["x", "y"],
-        "ts": list(range(10)) + [0, 1],
-        "extra": 0,
-    })
+    events = pd.DataFrame(
+        {
+            "user": ["a"] * 10 + ["b"] * 2,
+            "item": [f"i{i}" for i in range(10)] + ["x", "y"],
+            "ts": list(range(10)) + [0, 1],
+            "extra": 0,
+        }
+    )
     train, test = temporal_split(events, "user", "item", "ts", test_frac=0.2, min_events_per_user=5)
     assert set(train["user"]) == {"a"} and set(test["user"]) == {"a"}
     assert list(test["item"]) == ["i8", "i9"]
@@ -113,6 +124,7 @@ def test_temporal_split_holds_out_latest_and_drops_sparse_users():
 
 
 # --- evaluation ------------------------------------------------------------------
+
 
 def test_precision_recall_coverage():
     recs, relevant = ["a", "b", "c", "d"], {"b", "d", "z"}
@@ -139,6 +151,7 @@ def test_evaluate_model_skips_users_without_held_out_items():
 
 # --- content-based ---------------------------------------------------------------
 
+
 def test_content_based_similar_to_excludes_seed_and_is_sorted():
     tracks = make_tracks()
     cbr = ContentBasedRecommender(tracks)
@@ -163,12 +176,20 @@ def test_content_based_identical_track_is_most_similar():
 
 # --- join ------------------------------------------------------------------------
 
+
 def test_build_joined_interactions_reports_coverage():
     tracks = make_tracks(3)
-    interactions = pd.DataFrame({
-        "user_id": ["u1", "u1", "u2", "u2"],
-        "join_key": [tracks.loc[0, "join_key"], "nobody|||nothing", tracks.loc[1, "join_key"], tracks.loc[0, "join_key"]],
-    })
+    interactions = pd.DataFrame(
+        {
+            "user_id": ["u1", "u1", "u2", "u2"],
+            "join_key": [
+                tracks.loc[0, "join_key"],
+                "nobody|||nothing",
+                tracks.loc[1, "join_key"],
+                tracks.loc[0, "join_key"],
+            ],
+        }
+    )
     joined, stats = build_joined_interactions(interactions, tracks)
     assert stats["n_events"] == 4
     assert stats["n_matched_events"] == 3

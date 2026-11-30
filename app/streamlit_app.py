@@ -14,6 +14,7 @@ both artifacts are independently real). Note: this app uses its own larger catal
 separate from src/data_loading.py's 114k-track dataset that the notebooks, case study,
 and FastAPI service are built on — see README's Architecture section.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -32,8 +33,17 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from src.artifacts import LARGE_CATALOG_FILE, ensure_artifacts
 
 FEATURES = [
-    "danceability", "energy", "key", "loudness", "mode", "speechiness",
-    "acousticness", "instrumentalness", "liveness", "valence", "tempo",
+    "danceability",
+    "energy",
+    "key",
+    "loudness",
+    "mode",
+    "speechiness",
+    "acousticness",
+    "instrumentalness",
+    "liveness",
+    "valence",
+    "tempo",
     "time_signature",
 ]
 
@@ -42,14 +52,26 @@ FEATURES = [
 # the human-facing "why this match" explanation, same reasoning as
 # scripts/build_large_catalog.py's DESCRIPTIVE_FEATURES.
 EXPLAINABLE_FEATURES = [
-    "tempo", "energy", "loudness", "danceability", "acousticness",
-    "valence", "instrumentalness", "speechiness", "liveness",
+    "tempo",
+    "energy",
+    "loudness",
+    "danceability",
+    "acousticness",
+    "valence",
+    "instrumentalness",
+    "speechiness",
+    "liveness",
 ]
 FEATURE_LABELS = {
-    "tempo": "Tempo", "energy": "Energy", "loudness": "Loudness",
-    "danceability": "Danceability", "acousticness": "Acoustic quality",
-    "valence": "Mood", "instrumentalness": "Instrumental balance",
-    "speechiness": "Vocal presence", "liveness": "Live-performance feel",
+    "tempo": "Tempo",
+    "energy": "Energy",
+    "loudness": "Loudness",
+    "danceability": "Danceability",
+    "acousticness": "Acoustic quality",
+    "valence": "Mood",
+    "instrumentalness": "Instrumental balance",
+    "speechiness": "Vocal presence",
+    "liveness": "Live-performance feel",
 }
 
 st.set_page_config(page_title="Music Taste Recommender", page_icon="🎧", layout="centered")
@@ -286,7 +308,9 @@ def explain_match(seed_idx: int, other_idx: int, feature_matrix: np.ndarray, n: 
     src/content_based.py's ContentBasedRecommender.explain(), adapted for this app's
     own feature matrix."""
     diffs = {
-        feat: abs(feature_matrix[seed_idx, FEATURE_COL_INDEX[feat]] - feature_matrix[other_idx, FEATURE_COL_INDEX[feat]])
+        feat: abs(
+            feature_matrix[seed_idx, FEATURE_COL_INDEX[feat]] - feature_matrix[other_idx, FEATURE_COL_INDEX[feat]]
+        )
         for feat in EXPLAINABLE_FEATURES
     }
     ranked = sorted(diffs.items(), key=lambda kv: kv[1])
@@ -314,9 +338,9 @@ tracks, feature_matrix, idx_lookup = load_state()
 st.markdown('<div class="app-title">🎧 Find similar tracks</div>', unsafe_allow_html=True)
 st.markdown(
     '<div class="app-subtitle">Pick a mood or style, then type a song or artist to find '
-    'tracks that sound alike — matched on real audio features (tempo, energy, mood, and '
-    f'more) across {len(tracks):,} songs. No genre tags here — groups are built from '
-    'what each song actually sounds like, not how it\'s marketed.</div>',
+    "tracks that sound alike — matched on real audio features (tempo, energy, mood, and "
+    f"more) across {len(tracks):,} songs. No genre tags here — groups are built from "
+    "what each song actually sounds like, not how it's marketed.</div>",
     unsafe_allow_html=True,
 )
 
@@ -327,7 +351,8 @@ mood_pool = tracks if mood == "All moods" else tracks[tracks["mood"] == mood]
 
 artists = ["All artists"] + sorted(mood_pool["primary_artist"].unique(), key=str.casefold)
 artist = st.selectbox(
-    "Artist", artists,
+    "Artist",
+    artists,
     help="Start typing to search — stays selected while you pick a song below.",
 )
 
@@ -441,8 +466,8 @@ else:
             f'<div class="seed-banner">'
             f'<div class="art" style="background:{seed_art}">♪</div>'
             f'<div><span class="eyebrow">Finding tracks like</span>'
-            f'<b>{seed_row.track_name}</b> by {seed_row.artists}</div>'
-            f'</div>',
+            f"<b>{seed_row.track_name}</b> by {seed_row.artists}</div>"
+            f"</div>",
             unsafe_allow_html=True,
         )
 
@@ -466,9 +491,9 @@ else:
                     f'<div class="track-name">{row.track_name}</div>'
                     f'<div class="artist">{row.artists}</div>'
                     f'<div class="why-match">Matched on {" &amp; ".join(why)}</div>'
-                    f'</div>'
+                    f"</div>"
                     f'<div class="similarity">{sim:.0%}</div>'
-                    f'</div>'
+                    f"</div>"
                 )
             st.markdown("".join(cards), unsafe_allow_html=True)
 

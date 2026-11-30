@@ -11,6 +11,7 @@ distinguishing traits.
 Usage:
     python scripts/build_large_catalog.py
 """
+
 from __future__ import annotations
 
 import ast
@@ -27,8 +28,17 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from src.normalize import join_key
 
 FEATURES = [
-    "danceability", "energy", "key", "loudness", "mode", "speechiness",
-    "acousticness", "instrumentalness", "liveness", "valence", "tempo",
+    "danceability",
+    "energy",
+    "key",
+    "loudness",
+    "mode",
+    "speechiness",
+    "acousticness",
+    "instrumentalness",
+    "liveness",
+    "valence",
+    "tempo",
     "time_signature",
 ]
 N_CLUSTERS = 9
@@ -71,10 +81,7 @@ def parse_artists(raw: str) -> tuple[str, str]:
 def label_cluster(centroid: pd.Series, global_mean: pd.Series, global_std: pd.Series, n_words: int = 2) -> str:
     """Labels a cluster from the n_words features whose centroid deviates most (in
     standard deviations) from the global mean, among the human-describable feature set."""
-    z_scores = {
-        feat: (centroid[feat] - global_mean[feat]) / global_std[feat]
-        for feat in DESCRIPTIVE_FEATURES
-    }
+    z_scores = {feat: (centroid[feat] - global_mean[feat]) / global_std[feat] for feat in DESCRIPTIVE_FEATURES}
     ranked = sorted(z_scores.items(), key=lambda kv: -abs(kv[1]))
     words = []
     for feat, z in ranked[:n_words]:
@@ -103,15 +110,11 @@ def main() -> None:
 
     df = df.dropna(subset=["track_name"])
     before_junk_filter = len(df)
-    df = df[
-        (df["track_name"] != "") & (df["primary_artist"] != "") & (df["artists"] != "")
-    ]
+    df = df[(df["track_name"] != "") & (df["primary_artist"] != "") & (df["artists"] != "")]
     print(f"Dropped {before_junk_filter - len(df):,} rows with empty/unparseable track or artist names.")
 
     print(f"{len(df):,} rows remaining. Deduplicating...")
-    df["join_key"] = [
-        join_key(a, t) for a, t in zip(df["artists"], df["track_name"])
-    ]
+    df["join_key"] = [join_key(a, t) for a, t in zip(df["artists"], df["track_name"])]
     df = df.drop_duplicates("join_key").drop(columns=["join_key"]).reset_index(drop=True)
     print(f"{len(df):,} rows after dedup.")
 
@@ -124,12 +127,8 @@ def main() -> None:
 
     global_mean = df[FEATURES].mean()
     global_std = df[FEATURES].std()
-    centroids = {
-        cid: df.loc[df["cluster_id"] == cid, FEATURES].mean() for cid in range(N_CLUSTERS)
-    }
-    cluster_labels = {
-        cid: label_cluster(centroid, global_mean, global_std) for cid, centroid in centroids.items()
-    }
+    centroids = {cid: df.loc[df["cluster_id"] == cid, FEATURES].mean() for cid in range(N_CLUSTERS)}
+    cluster_labels = {cid: label_cluster(centroid, global_mean, global_std) for cid, centroid in centroids.items()}
 
     # Disambiguate collisions (different clusters landing on the same word combo) by
     # adding one more distinguishing word at a time, up to every descriptive feature,

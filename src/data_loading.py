@@ -1,4 +1,5 @@
 """Loaders for the two source datasets and the name-based join between them."""
+
 from pathlib import Path
 
 import pandas as pd
@@ -9,8 +10,17 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SPOTIFY_TRACKS_CSV = PROJECT_ROOT / "data" / "raw" / "spotify_tracks" / "dataset.csv"
 
 AUDIO_FEATURES = [
-    "danceability", "energy", "key", "loudness", "mode", "speechiness",
-    "acousticness", "instrumentalness", "liveness", "valence", "tempo",
+    "danceability",
+    "energy",
+    "key",
+    "loudness",
+    "mode",
+    "speechiness",
+    "acousticness",
+    "instrumentalness",
+    "liveness",
+    "valence",
+    "tempo",
     "time_signature",
 ]
 
@@ -29,9 +39,7 @@ def load_spotify_tracks() -> pd.DataFrame:
     # have an empty part that collides with unrelated rows. The committed CSV has one.
     has_names = (df["primary_artist"] != "") & df["track_name"].fillna("").str.strip().ne("")
     df = df.loc[has_names]
-    df["join_key"] = [
-        join_key(a, t) for a, t in zip(df["primary_artist"], df["track_name"])
-    ]
+    df["join_key"] = [join_key(a, t) for a, t in zip(df["primary_artist"], df["track_name"])]
     # Multiple entries can share a join_key (e.g. re-releases); keep the most popular.
     df = df.sort_values("popularity", ascending=False).drop_duplicates("join_key")
     return df.reset_index(drop=True)
@@ -47,15 +55,11 @@ def load_lastfm_1k(split: str = "train") -> pd.DataFrame:
 
     ds = load_dataset("matthewfranglen/lastfm-1k", split=split)
     df = ds.to_pandas()
-    df["join_key"] = [
-        join_key(a, t) for a, t in zip(df["artist_name"], df["track_name"])
-    ]
+    df["join_key"] = [join_key(a, t) for a, t in zip(df["artist_name"], df["track_name"])]
     return df
 
 
-def build_joined_interactions(
-    interactions: pd.DataFrame, tracks: pd.DataFrame
-) -> tuple[pd.DataFrame, dict]:
+def build_joined_interactions(interactions: pd.DataFrame, tracks: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Attach Spotify audio features to LastFM interactions via the name-based join.
 
     Returns (joined_df, coverage_stats). coverage_stats is meant to be reported
@@ -76,9 +80,7 @@ def build_joined_interactions(
         "event_coverage_pct": round(100 * n_matched_events / n_events, 2),
         "n_unique_tracks_in_interactions": n_unique_tracks,
         "n_matched_unique_tracks": n_matched_unique_tracks,
-        "unique_track_coverage_pct": round(
-            100 * n_matched_unique_tracks / n_unique_tracks, 2
-        ),
+        "unique_track_coverage_pct": round(100 * n_matched_unique_tracks / n_unique_tracks, 2),
     }
 
     joined = interactions.loc[interactions["matched"]].merge(

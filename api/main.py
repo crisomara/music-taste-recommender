@@ -3,6 +3,7 @@
 Loads the artifacts already trained in notebooks/ (see README) and reuses the same
 src/ classes the notebooks use — no modeling logic is duplicated here.
 """
+
 from __future__ import annotations
 
 import pickle
@@ -14,8 +15,13 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException, Query
 
 from api.schemas import (
-    HealthResponse, Recommendation, RecommendResponse, SampleTrack,
-    SampleUser, SimilarResponse, SimilarTrack,
+    HealthResponse,
+    Recommendation,
+    RecommendResponse,
+    SampleTrack,
+    SampleUser,
+    SimilarResponse,
+    SimilarTrack,
 )
 from src.artifacts import ensure_artifacts
 from src.content_based import ContentBasedRecommender
@@ -56,9 +62,7 @@ def load_artifacts() -> None:
     track_lookup = tracks.set_index("track_id")[["track_name", "artists"]]
 
     joined = pd.read_parquet(interactions_dir / "joined_train.parquet")
-    last_track_per_user = (
-        joined.sort_values("timestamp").groupby("user_id")["track_id"].last().to_dict()
-    )
+    last_track_per_user = joined.sort_values("timestamp").groupby("user_id")["track_id"].last().to_dict()
 
     hybrid = HybridRecommender(als, cbr, track_id_to_join_key, min_interactions_for_cf=5)
 
@@ -98,8 +102,7 @@ def sample_tracks(n: ResultCount = 20) -> list[SampleTrack]:
     tracks = _state["tracks"]
     sample = tracks.sample(min(n, len(tracks)))
     return [
-        SampleTrack(track_id=row.track_id, track_name=row.track_name, artist=row.artists)
-        for row in sample.itertuples()
+        SampleTrack(track_id=row.track_id, track_name=row.track_name, artist=row.artists) for row in sample.itertuples()
     ]
 
 

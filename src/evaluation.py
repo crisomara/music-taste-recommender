@@ -3,6 +3,7 @@
 All functions take `recommended` (ordered list of item ids, top-k already sliced) and
 `relevant` (set of item ids the user actually interacted with in the held-out split).
 """
+
 from __future__ import annotations
 
 import numpy as np
@@ -47,9 +48,7 @@ def intra_list_diversity(recommended: list, feature_lookup: dict) -> float:
     return float(1 - upper_tri.mean())
 
 
-def evaluate_model(
-    recommend_fn, users: list, held_out: dict[str, set], k: int = 10
-) -> dict:
+def evaluate_model(recommend_fn, users: list, held_out: dict[str, set], k: int = 10) -> dict:
     """Run precision@k / recall@k across a list of users.
 
     recommend_fn(user) -> ordered list of recommended item ids.

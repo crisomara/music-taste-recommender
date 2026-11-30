@@ -4,6 +4,7 @@ The real ALS model and joined_train.parquet live on Hugging Face Hub; these test
 download them. The API is exercised by filling its state with a small model instead of
 running the startup hook.
 """
+
 import numpy as np
 import pandas as pd
 import pytest

@@ -2,6 +2,7 @@
 run if they aren't already present locally (e.g. a fresh clone, or a fresh deploy on
 Streamlit Community Cloud, where data/raw/interactions/ is gitignored and never
 committed — see README's Architecture section)."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -40,6 +41,7 @@ def ensure_artifacts(filenames: list[str] | None = None) -> Path:
             except OSError:
                 # Windows often disallows symlinks without dev mode/admin rights.
                 import shutil
+
                 shutil.copy(downloaded_path, target)
 
     return INTERACTIONS_DIR

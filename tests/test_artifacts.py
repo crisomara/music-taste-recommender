@@ -1,4 +1,5 @@
 """ensure_artifacts: no download when files exist, and a mocked Hub download otherwise."""
+
 import re
 import sys
 import types

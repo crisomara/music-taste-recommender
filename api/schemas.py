@@ -1,4 +1,5 @@
 """Pydantic response models for the recommendation API."""
+
 from pydantic import BaseModel
 
 
