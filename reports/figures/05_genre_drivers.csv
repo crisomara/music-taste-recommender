@@ -1,0 +1,13 @@
+feature,rank,eta_squared,variance_of_genre_means_raw_units,variance_of_genre_means_over_feature_variance
+acousticness,1,0.507573,0.054213,0.472267
+speechiness,2,0.494037,0.005143,0.365101
+energy,3,0.471568,0.029058,0.434869
+loudness,4,0.467033,11.814753,0.413925
+instrumentalness,5,0.460436,0.045075,0.39864
+danceability,6,0.442996,0.012619,0.392746
+valence,7,0.340489,0.020953,0.297958
+liveness,8,0.171558,0.005649,0.141158
+tempo,9,0.10232,77.23799,0.085034
+time_signature,10,0.072104,0.012698,0.060245
+mode,11,0.063015,0.014249,0.061224
+key,12,0.005254,0.06253,0.004939

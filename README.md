@@ -69,32 +69,45 @@ users and the full 657,551-item catalog:
 | Collaborative (ALS) | 0.0880 | **0.0013** | 0.52% | 0.61 |
 | Hybrid | 0.0880 | **0.0013** | 0.52% | 0.61 |
 
+The coverage and diversity columns are not comparable across rows: the content-based
+row recommends from a different catalog, and diversity counts only tracks with audio
+features. The case study explains both.
+
 **Headline findings:**
-- Personalization (ALS) finds **19% more of what listeners actually go on to enjoy**
-  than a trivial popularity baseline, while covering far more of the catalog — the
-  classic precision-vs-breadth tradeoff, confirmed empirically rather than assumed.
+- **Popularity versus ALS is not settled by this run.** Popularity has the higher
+  precision@10 (0.0965 against 0.0880). ALS has the higher recall@10 (0.00126 against
+  0.00106, 19% higher in relative terms), but the absolute gap is 0.0002 with no
+  confidence interval. The two were also scored under different rules: ALS never
+  recommends a track the listener already played, the popularity list can, and the
+  held-out plays include repeat listens. A rerun under one rule, with intervals, is the
+  next step. What the run does show is breadth: ALS recommended 0.52% of the catalog
+  across 792 listeners, while popularity gave everyone the same 10 tracks.
 - Matching songs to a listener's history only works for **1.29% of unique tracks**
   played, because the two source datasets barely overlap. That's reported as a real
   data-integration finding, not hidden — see the case study for how it was verified.
-- Tempo and loudness turned out to separate music genres far more than danceability or
-  mood, contradicting the initial hypothesis — see "What surprised us" in the case study.
-- The hybrid ties pure collaborative filtering on this evaluation slice, and the writeup
-  explains exactly why (the held-out population excludes the cold-start users the hybrid
-  is designed for) — a limitation stated plainly, not glossed over.
+- No single audio feature dominates genre separation. With every feature on the same
+  scale, six of them (acousticness, speechiness, energy, loudness, instrumentalness and
+  danceability) each have 44 to 51% of their variation between genres, while tempo ranks
+  9th of 12 at 10%. An earlier version of this README said tempo and loudness dominated;
+  that came from comparing raw units (beats per minute and decibels against 0 to 1
+  scores). See "The taste map" in the case study and `scripts/genre_drivers.py`.
+- The hybrid matches pure collaborative filtering on precision, recall and coverage on
+  this evaluation slice. Its content-based fallback, meant for listeners with little
+  history, changed very few lists here (the hybrid's diversity differs from ALS only in
+  the fourth decimal), so this test cannot show what the fallback is worth.
 
 ## Business relevance
 
 Precision@10 and recall@10 are useful for comparing methods, but they aren't the metric
-a music product actually cares about. The real tradeoff this project surfaces:
-recommending only what's already popular gets a marginally higher raw hit rate, but
-personalization (ALS) surfaces 19% more of what a listener actually goes on to enjoy
-while spreading recommendations across far more of the catalog. In product terms,
-that's the difference between a service that keeps showing everyone the same hits (weak
-long-term engagement, unused catalog) and one that helps people discover more of what
-they'd actually like (the thing that drives retention). The honestly-reported cold-start
-limitation — the hybrid's fallback path never triggers on this evaluation slice — is the
-same story: it's not a flaw to hide, it's the exact reason a real product needs a
-cold-start-specific evaluation before shipping personalization to new users.
+a music product actually cares about. The tradeoff a product team would want measured is
+between showing everyone the same hits and helping each listener find more of what they
+would like. This run shows the breadth side clearly: ALS spreads its recommendations
+over 0.52% of the catalog, against the same 10 tracks for everyone from the popularity
+baseline. It does not yet show that ALS finds more of what listeners go on to play,
+because the recall gap is small, has no interval, and comes from two methods scored
+under different rules. The cold-start gap is similar: the hybrid's fallback changed very
+few lists on this evaluation slice, which is the reason a real product would need a
+cold-start evaluation before relying on it for new users.
 
 ## Scalability considerations
 
@@ -170,10 +183,11 @@ app/
 scripts/
   train_als_with_mlflow.py  # MLflow-tracked rerun of notebook 03's training
   build_large_catalog.py    # builds the demo app's 1.1M-track catalog (run once, uploaded to HF Hub)
+  genre_drivers.py          # genre-separation table and chart (figure 05) from the committed CSV
 reports/
   presentation.html         # business-facing walkthrough with charts
   case_study.md             # full technical writeup
-  figures/                  # every chart, exported from the notebooks
+  figures/                  # charts and result files from the notebooks and scripts/
 Dockerfile                  # containerizes api/
 ```
 

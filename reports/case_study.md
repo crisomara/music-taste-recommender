@@ -58,32 +58,62 @@ popularity baseline (recommend the same top-10 overall to everyone) as the floor
 
 *(Full-catalog evaluation: 657,551 items, 792 held-out users, k=10.)*
 
-**Popularity narrowly wins precision; ALS wins recall.** Recommending the same globally
-popular tracks to everyone gets a slightly higher hit rate per recommendation slot — but
-personalization (ALS) finds meaningfully more of what each user *actually* held out
-(19% higher recall), because it isn't stuck recommending the same 10 items to a catalog
-of 657,551. That's the real tradeoff textbooks describe: precision vs. breadth of
-relevant discovery, not a simple "collaborative wins."
+**What the table shows on accuracy, and what it does not.** Popularity has the higher
+precision@10 (0.0965 against 0.0880 for ALS). ALS has the higher recall@10, 0.00126
+against 0.00106 (`figures/03_collaborative_results.json`). That is 19% higher in
+relative terms, but the absolute gap is 0.0002, no confidence interval was computed, and
+per-user scores were not saved, so an interval cannot be added without a rerun.
 
-**Content-based alone performed far worse than expected** — but this is a coverage
-artifact, not a fundamental weakness. With only ~1.3% track coverage, the vast majority
-of the 792 held-out users have no audio-feature-matched track to seed a recommendation
-from at all, so they contribute zero precision by construction. The 0.23% precision this
-method shows is really "content-based similarity, evaluated on a population it can barely
-reach" — not a fair test of the method itself.
+The two rows were also not scored under the same rule. ALS never recommends a track the
+listener already played in the training window (`filter_already_liked_items=True` in
+`src/collaborative.py`). The popularity baseline gives everyone the same 10 tracks,
+played or not. The held-out sets hold every track in a listener's most recent 20% of
+plays, repeat listens included (`src/splitting.py`). So popularity is credited when a
+listener replays a hit it recommended, a credit ALS can never earn. How much this moves
+either number was not measured, because the rerun needs the LastFM-1K log, which is not
+committed.
+
+So this run does not show that either method is better at finding what listeners played
+next. A fair comparison needs one rule for both (drop each listener's training tracks
+from the held-out set and from the popularity list, or let ALS recommend tracks already
+played) and a bootstrap interval over the 792 listeners. What the table does show is
+breadth: across the 792 listeners ALS recommended 0.52% of the 657,551-item catalog,
+while the popularity baseline recommended the same 10 tracks to everyone.
+
+**Two columns to read with care.** Catalog coverage counts the distinct recommended
+items and divides by the 657,551 items in the listening catalog. The content-based row
+recommends tracks from the Spotify catalog, and at most 9,544 of its 77,134 tracks appear
+anywhere in the listening log (`figures/join_coverage.json`), so its 0.93% is not
+coverage of the same catalog. Diversity uses only recommended tracks that have audio
+features, a list with fewer than two such tracks scores 0 and is still averaged in
+(`src/evaluation.py`, notebook 04), and the popularity figure is one list repeated for
+every listener. Neither column supports ranking the methods.
+
+**Content-based alone scored far lower than the others** (precision@10 of 0.0023). This
+is not because listeners lacked a seed track: 785 of the 792 held-out listeners have one
+(notebook 04 output). A likely reason, not tested here, is the catalog it recommends
+from. Its suggestions come from the 77,134-track Spotify catalog, and at most 9,544 of
+those tracks appear anywhere in the listening log, so most of what it suggests can never
+match a held-out play. The seed is also each listener's last matched play over their full
+history, held-out window included (notebook 04), which can only help this row. The number
+therefore says little about audio similarity as a method; it mostly reflects how little
+the two datasets overlap.
 
 ## The hybrid — and the twist
 
 The hybrid was designed to cascade: use collaborative filtering when a user has enough
 history (≥5 interactions), fall back to content-based similarity otherwise.
 
-**Result: hybrid and pure-ALS numbers are identical.** This wasn't a bug — it's a real
-methodological finding. The held-out evaluation population, by construction, only
-includes users with ≥5 interactions (the temporal split's minimum threshold). That's
-*exactly* the population for which the hybrid never triggers its content-based fallback.
-The cold-start path exists in the code and works (verified separately in notebook 04),
-but this particular evaluation slice can't demonstrate its value, because it excludes the
-very users — genuine cold-start cases — the fallback exists for.
+**Result: the hybrid matches pure ALS on precision, recall and coverage, and differs only
+in the fourth decimal of diversity** (0.6101 against 0.6100,
+`figures/04_baseline_comparison.csv`). So the content-based fallback changed very few of
+the 792 lists. That follows from how the test group was built. The temporal split keeps
+only listeners with at least 5 plays (`src/splitting.py`), and the hybrid falls back to
+content only when a listener has fewer than 5 distinct tracks in training or ALS returns
+fewer than 10 tracks. The 792 listeners have 10,692,949 training plays between them, about
+13,500 each on average (notebook 03 output), so almost none of them reach the fallback.
+The fallback path itself is exercised by the unit tests on synthetic data
+(`tests/test_models_and_api.py`), but this evaluation slice cannot show what it is worth.
 
 **What this means:** to actually prove the hybrid earns its complexity, the right next
 evaluation is a cold-start-specific slice (new/low-activity users deliberately included,
@@ -95,28 +125,41 @@ A UMAP projection of the standardized audio-feature space (15,000-track sample, 
 genres) — see `figures/02_taste_map.png`. Genres form visually distinct regions,
 confirming the audio features carry real discriminative signal, not noise.
 
-**What actually drives that separation surprised me.** Going in, the hypothesis was that
-danceability/energy/valence would dominate genre clustering. They didn't. Ranked by
-variance across genre means:
+**What drives that separation.** Going in, the hypothesis was that danceability, energy
+and valence would dominate genre clustering. Notebook 02's first answer was that tempo
+and loudness did, by a wide margin: ranked by the variance of the per-genre means, tempo
+scored 77.24 and loudness 11.81, against 0.063 or less for every other feature. That
+ranking compared units, not features. Tempo is in beats per minute and loudness in
+decibels, while the other features run from 0 to 1, so their variances are on different
+scales and cannot be ranked against each other.
 
-| Feature | Variance across genre means |
+`scripts/genre_drivers.py` redoes the comparison on one scale. For each feature it
+computes eta squared, the share of the feature's variance that lies between genres, over
+the 77,134 deduplicated tracks and 114 genres (values in `figures/05_genre_drivers.csv`,
+chart in `figures/05_genre_drivers.png`):
+
+| Feature | Share of variance between genres |
 |---|---|
-| **tempo** | **77.24** |
-| **loudness** | **11.81** |
-| key | 0.063 |
-| acousticness | 0.054 |
-| instrumentalness | 0.045 |
-| energy | 0.029 |
-| valence | 0.021 |
-| danceability | 0.013 |
-| liveness | 0.006 |
+| acousticness | 51% |
+| speechiness | 49% |
+| energy | 47% |
+| loudness | 47% |
+| instrumentalness | 46% |
+| danceability | 44% |
+| valence | 34% |
+| liveness | 17% |
+| tempo | 10% |
+| time_signature | 7% |
+| mode | 6% |
+| key | 0.5% |
 
-Tempo and loudness dominate by more than an order of magnitude over everything else,
-including the features I expected to matter most. In hindsight this makes sense — tempo
-and loudness are genre-defining almost by convention (a genre's characteristic BPM range
-and production loudness are often more consistent within-genre than "how danceable" or
-"how positive" a track feels) — but it's a real, testable claim the data confirmed and
-the intuition didn't predict correctly upfront.
+No single feature dominates. Six features sit close together at 44 to 51%, valence
+follows at 34%, and tempo is 9th of 12. The hypothesis was partly right: energy and
+danceability are in the leading group, but valence is a step behind, and acousticness,
+speechiness and instrumentalness separate genres about as well as energy does. Dividing the
+notebook's variance of genre means by each feature's own variance gives the same leading
+six and the same place for tempo (9th). That version weights every genre equally rather
+than by its number of tracks, which moves speechiness from 2nd to 6th.
 
 **Popularity doesn't have a strong audio-feature signature either.** Correlation between
 popularity and any single audio feature stayed under |0.2| across the board —
@@ -127,6 +170,10 @@ features alone — a legitimate limit on how far "this sounds like a hit" reason
 
 ## Limitations & next steps
 
+- **The popularity and ALS rows need a rerun under one scoring rule, with intervals**,
+  before the recall gap can be read either way (see "Two lenses, compared"). The rerun
+  needs the LastFM-1K log (its train split is a 365 MB file on Hugging Face) and a step
+  that writes `lastfm_1k_train.parquet`, which nothing in the repo writes today.
 - **Join coverage (1.29%)** is the binding constraint on the content-based and hybrid
   layers. A production version would need a real shared ID (ISRC, Spotify track ID
   natively in the interaction log) rather than name-based matching.
