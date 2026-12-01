@@ -9,6 +9,9 @@ from scipy.sparse import csr_matrix
 
 
 class ALSRecommender:
+    """implicit's AlternatingLeastSquares plus the user and item id maps it needs; items are
+    join_keys. The API unpickles a fitted instance (als_model.pkl)."""
+
     def __init__(
         self,
         factors: int = 64,

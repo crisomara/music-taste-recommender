@@ -123,6 +123,13 @@ def test_temporal_split_holds_out_latest_and_drops_sparse_users():
     assert held_out_as_dict(test, "user", "item") == {"a": {"i8", "i9"}}
 
 
+def test_temporal_split_says_why_when_no_user_has_enough_events():
+    # Used to fail inside pd.concat with "No objects to concatenate".
+    events = pd.DataFrame({"user": ["a", "a"], "item": ["x", "y"], "ts": [0, 1]})
+    with pytest.raises(ValueError, match="No user has at least 5 events"):
+        temporal_split(events, "user", "item", "ts", min_events_per_user=5)
+
+
 # --- evaluation ------------------------------------------------------------------
 
 
@@ -133,6 +140,17 @@ def test_precision_recall_coverage():
     assert recall_at_k(recs, relevant, 4) == pytest.approx(2 / 3)
     assert recall_at_k(recs, set(), 4) == 0.0
     assert catalog_coverage([["a", "b"], ["b", "c"]], 6) == 0.5
+
+
+def test_metrics_refuse_inputs_without_a_meaning():
+    # A negative k used to slice from the end of the list (precision -0.5 here), and an empty
+    # catalog raised ZeroDivisionError.
+    with pytest.raises(ValueError, match="k must be 0 or more"):
+        precision_at_k(["a", "b"], {"b"}, -2)
+    with pytest.raises(ValueError, match="k must be 0 or more"):
+        recall_at_k(["a", "b"], {"b"}, -1)
+    with pytest.raises(ValueError, match="catalog_size must be at least 1"):
+        catalog_coverage([], 0)
 
 
 def test_intra_list_diversity():
@@ -174,6 +192,19 @@ def test_content_based_identical_track_is_most_similar():
     assert top_sim == pytest.approx(1.0)
 
 
+def test_content_based_keeps_its_own_copy_of_the_feature_list():
+    # The default used to be AUDIO_FEATURES itself, so changing one recommender's list changed it everywhere.
+    before = list(AUDIO_FEATURES)
+    cbr = ContentBasedRecommender(make_tracks())
+    cbr.feature_cols.append("not_a_feature")
+    assert AUDIO_FEATURES == before
+    chosen = ["energy", "tempo"]
+    narrow = ContentBasedRecommender(make_tracks(), feature_cols=chosen)
+    chosen.append("key")
+    assert narrow.feature_cols == ["energy", "tempo"]
+    assert narrow.feature_matrix.shape[1] == 2
+
+
 # --- join ------------------------------------------------------------------------
 
 
@@ -197,3 +228,10 @@ def test_build_joined_interactions_reports_coverage():
     assert stats["unique_track_coverage_pct"] == pytest.approx(66.67)
     assert len(joined) == 3
     assert {"track_id", "danceability", "track_genre"} <= set(joined.columns)
+
+
+def test_build_joined_interactions_refuses_an_empty_log():
+    # Used to raise ZeroDivisionError while computing the coverage percentages.
+    empty = pd.DataFrame({"user_id": pd.Series(dtype=str), "join_key": pd.Series(dtype=str)})
+    with pytest.raises(ValueError, match="join coverage is undefined"):
+        build_joined_interactions(empty, make_tracks(3))

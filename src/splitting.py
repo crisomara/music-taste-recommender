@@ -41,10 +41,13 @@ def temporal_split(
         train_parts.append(group.iloc[:-n_test])
         test_parts.append(group.iloc[-n_test:])
 
+    if not test_parts:
+        raise ValueError(f"No user has at least {min_events_per_user} events, so there is nothing to split")
     train = pd.concat(train_parts).reset_index(drop=True)
     test = pd.concat(test_parts).reset_index(drop=True)
     return train, test
 
 
 def held_out_as_dict(test: pd.DataFrame, user_col: str, item_col: str) -> dict:
+    """user -> set of the items that user played in the held-out split."""
     return test.groupby(user_col)[item_col].apply(set).to_dict()

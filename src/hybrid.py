@@ -34,21 +34,28 @@ class HybridRecommender:
         self.track_id_to_join_key = track_id_to_join_key
         self.min_interactions_for_cf = min_interactions_for_cf
 
-    def _content_as_join_keys(self, seed_track_id: str, k: int) -> list[str]:
+    def _content_as_join_keys(self, seed_track_id: str, k: int, exclude: frozenset | set = frozenset()) -> list[str]:
         out = []
         for tid, _ in self.content.similar_to(seed_track_id, k=k * 3):
             jk = self.track_id_to_join_key.get(tid)
-            if jk is not None:
+            if jk is not None and jk not in exclude:
                 out.append(jk)
             if len(out) >= k:
                 break
         return out
 
+    def _played_join_keys(self, uidx: int | None) -> set:
+        if uidx is None:
+            return set()
+        collaborative = self.collaborative
+        return {collaborative.idx_to_item[i] for i in collaborative.user_items[uidx].indices}
+
     def recommend_for_user(self, user_id, seed_track_id: str | None, k: int = 10) -> list[str]:
         """seed_track_id is a Spotify track_id (e.g. user's most recent matched play),
         used for the content-based fallback when collaborative filtering has
         insufficient signal. Returns join_keys throughout, matching the collaborative
-        layer's catalog and the evaluation harness's held-out sets."""
+        layer's catalog and the evaluation harness's held-out sets. Like the
+        collaborative layer, the fallback never returns a track the user already played."""
         if k < 1:
             raise ValueError(f"k must be at least 1, got {k}")
         uidx = self.collaborative.user_to_idx.get(user_id)
@@ -58,9 +65,10 @@ class HybridRecommender:
             recs = self.collaborative.recommend(user_id, k=k)
             if len(recs) >= k or seed_track_id is None:
                 return recs
-            fallback = [jk for jk in self._content_as_join_keys(seed_track_id, k * 2) if jk not in recs]
+            played = self._played_join_keys(uidx)
+            fallback = [jk for jk in self._content_as_join_keys(seed_track_id, k * 2, played) if jk not in recs]
             return (recs + fallback)[:k]
 
         if seed_track_id is None:
             return []
-        return self._content_as_join_keys(seed_track_id, k)
+        return self._content_as_join_keys(seed_track_id, k, self._played_join_keys(uidx))

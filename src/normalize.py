@@ -77,4 +77,6 @@ def primary_artist(artists_field: str) -> str:
 
 
 def join_key(artist: str, track: str) -> str:
+    """'artist|||track', both normalized: the only id the two datasets share. It is lossy,
+    so it cannot be turned back into a display name ("AC/DC" becomes "ac dc")."""
     return f"{normalize_name(artist)}|||{normalize_name(track)}"

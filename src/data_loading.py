@@ -78,6 +78,8 @@ def build_joined_interactions(interactions: pd.DataFrame, tracks: pd.DataFrame) 
     n_matched_events = int(interactions["matched"].sum())
     n_unique_tracks = interactions["join_key"].nunique()
     n_matched_unique_tracks = interactions.loc[interactions["matched"], "join_key"].nunique()
+    if n_unique_tracks == 0:
+        raise ValueError("interactions has no events with a join_key, so join coverage is undefined")
 
     coverage_stats = {
         "n_events": n_events,

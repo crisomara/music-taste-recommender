@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics.pairwise import cosine_similarity
@@ -11,11 +13,15 @@ from .data_loading import AUDIO_FEATURES
 
 
 class ContentBasedRecommender:
-    def __init__(self, tracks: pd.DataFrame, feature_cols: list[str] = AUDIO_FEATURES):
+    """Tracks that sound alike: the standardized feature matrix is built once here, and each
+    similar_to call compares the seed against every track in it."""
+
+    def __init__(self, tracks: pd.DataFrame, feature_cols: Sequence[str] | None = None):
         self.tracks = tracks.reset_index(drop=True)
-        self.feature_cols = feature_cols
+        # A copy, so changing one recommender's columns can never change AUDIO_FEATURES.
+        self.feature_cols = list(AUDIO_FEATURES if feature_cols is None else feature_cols)
         self.scaler = StandardScaler()
-        self.feature_matrix = self.scaler.fit_transform(self.tracks[feature_cols])
+        self.feature_matrix = self.scaler.fit_transform(self.tracks[self.feature_cols])
         self._id_to_idx = {tid: i for i, tid in enumerate(self.tracks["track_id"])}
 
     def similar_to(self, track_id: str, k: int = 10) -> list[tuple[str, float]]:

@@ -90,6 +90,22 @@ def test_hybrid_falls_back_to_content_for_sparse_users(hybrid, tracks):
     assert hybrid.recommend_for_user("sparse_user", None, k=3) == []
 
 
+def played_keys(als, user_id) -> set:
+    return {als.idx_to_item[i] for i in als.user_items[als.user_to_idx[user_id]].indices}
+
+
+def test_hybrid_fallback_never_returns_a_played_track(hybrid, als, tracks):
+    # The content-based fallback used to return tracks the user had already played, which the
+    # collaborative layer never does. sparse_user played only the first track.
+    recs = hybrid.recommend_for_user("sparse_user", "t1", k=len(tracks))
+    assert tracks.loc[0, "join_key"] not in recs
+    assert len(recs) == len(tracks) - 2  # everything except the seed and the played track
+    # user0 played 6 of the 12 tracks, so ALS has only 6 left and the fallback pads the rest.
+    recs = hybrid.recommend_for_user("user0", "t0", k=10)
+    assert not set(recs) & played_keys(als, "user0")
+    assert len(recs) == len(set(recs)) == len(tracks) - len(played_keys(als, "user0"))
+
+
 @pytest.fixture()
 def client(monkeypatch, als, hybrid, tracks):
     state = {

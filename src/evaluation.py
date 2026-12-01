@@ -9,7 +9,15 @@ from __future__ import annotations
 import numpy as np
 
 
+def _check_k(k: int) -> None:
+    # A negative k would slice from the end of the list and give a negative precision.
+    if k < 0:
+        raise ValueError(f"k must be 0 or more, got {k}")
+
+
 def precision_at_k(recommended: list, relevant: set, k: int) -> float:
+    """Share of the top k recommendations that are relevant (0.0 when k is 0)."""
+    _check_k(k)
     if k == 0:
         return 0.0
     top_k = recommended[:k]
@@ -18,6 +26,8 @@ def precision_at_k(recommended: list, relevant: set, k: int) -> float:
 
 
 def recall_at_k(recommended: list, relevant: set, k: int) -> float:
+    """Share of the relevant items found in the top k recommendations (0.0 when nothing is relevant)."""
+    _check_k(k)
     if not relevant:
         return 0.0
     top_k = recommended[:k]
@@ -27,6 +37,8 @@ def recall_at_k(recommended: list, relevant: set, k: int) -> float:
 
 def catalog_coverage(all_recommendations: list[list], catalog_size: int) -> float:
     """Fraction of the catalog that appears in at least one user's recommendation list."""
+    if catalog_size < 1:
+        raise ValueError(f"catalog_size must be at least 1, got {catalog_size}")
     recommended_items = set()
     for rec_list in all_recommendations:
         recommended_items.update(rec_list)
