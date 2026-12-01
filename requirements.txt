@@ -1,17 +1,28 @@
-pandas
-numpy
-scikit-learn
-implicit
-umap-learn
-matplotlib
-seaborn
-jupyter
-pyarrow
-datasets
-huggingface_hub
-fastapi
-uvicorn[standard]
-streamlit
-mlflow>=3.18.0
-python-dotenv
-kagglehub
+# Every runtime dependency (API, demo, notebooks and scripts), pinned to versions CI has tested.
+# The API image installs only requirements-api.txt, whose pins must stay identical to the ones
+# here (tests/test_requirements.py checks this). The Streamlit Community Cloud demo installs this file.
+
+# Serving: the API and the models in src/. implicit, numpy and scipy unpickle als_model.pkl.
+fastapi==0.165.0
+huggingface_hub==2.5.0
+implicit==0.7.3
+numpy==2.4.6
+pandas==3.1.1
+pyarrow==26.0.1
+pydantic==2.14.4
+scikit-learn==1.9.1
+scipy==1.17.1
+uvicorn[standard]==0.55.0
+
+# Demo app
+streamlit==1.67.0
+
+# Notebooks and scripts
+datasets==5.2.0
+jupyter==1.1.1
+kagglehub==1.0.3
+matplotlib==3.11.2
+mlflow==3.18.0
+python-dotenv==1.2.4
+seaborn==0.13.2
+umap-learn==0.6.0

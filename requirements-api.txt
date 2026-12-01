@@ -1,0 +1,14 @@
+# What the API image needs to serve api/main.py; the Dockerfile installs only this file.
+# Same pins as requirements.txt (tests/test_requirements.py checks). implicit, numpy and scipy
+# unpickle als_model.pkl (see HF_REVISION in src/artifacts.py), so after changing one of them,
+# check that the API still loads the model.
+fastapi==0.165.0
+huggingface_hub==2.5.0
+implicit==0.7.3
+numpy==2.4.6
+pandas==3.1.1
+pyarrow==26.0.1
+pydantic==2.14.4
+scikit-learn==1.9.1
+scipy==1.17.1
+uvicorn[standard]==0.55.0

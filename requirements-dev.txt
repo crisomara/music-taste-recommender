@@ -1,6 +1,7 @@
-# Test and lint tooling (runtime dependencies are in requirements.txt).
-pytest
-pytest-cov
-httpx
-nbformat
+# Test and lint tooling (runtime dependencies are in requirements.txt). CI's lint job installs
+# the ruff version pinned here.
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0
+nbformat==5.11.1
 ruff==0.17.4
