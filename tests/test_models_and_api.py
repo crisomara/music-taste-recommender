@@ -1,8 +1,8 @@
 """ALS, hybrid cascade and FastAPI endpoints on a tiny synthetic dataset.
 
 The real ALS model and joined_train.parquet live on Hugging Face Hub; these tests never
-download them. The API is exercised by filling its state with a small model instead of
-running the startup hook.
+download them. The API is exercised by overriding its state dependency with a small model
+instead of running the lifespan startup.
 """
 
 import numpy as np
@@ -107,17 +107,10 @@ def test_hybrid_fallback_never_returns_a_played_track(hybrid, als, tracks):
 
 
 @pytest.fixture()
-def client(monkeypatch, als, hybrid, tracks):
-    state = {
-        "als": als,
-        "cbr": hybrid.content,
-        "tracks": tracks,
-        "track_lookup": tracks.set_index("track_id")[["track_name", "artists"]],
-        "hybrid": hybrid,
-        "last_track_per_user": {"user0": "t0", "sparse_user": "t1"},
-    }
-    monkeypatch.setattr(api_main, "_state", state)
-    # Not used as a context manager, so the startup hook (which downloads artifacts) does not run.
+def client(monkeypatch, als, tracks):
+    state = api_main.build_state(als, tracks, {"user0": "t0", "sparse_user": "t1"})
+    monkeypatch.setitem(api_main.app.dependency_overrides, api_main.get_state, lambda: state)
+    # Not used as a context manager, so the lifespan startup (which downloads artifacts) does not run.
     return TestClient(api_main.app)
 
 
@@ -126,9 +119,10 @@ def test_health(client, als, tracks):
     assert body == {"status": "ok", "known_users": len(als.user_to_idx), "known_tracks": len(tracks)}
 
 
-def test_health_before_startup(monkeypatch):
-    monkeypatch.setattr(api_main, "_state", {})
-    assert TestClient(api_main.app).get("/health").status_code == 503
+@pytest.mark.parametrize("path", ["/health", "/users/sample", "/tracks/sample", "/recommend/user0", "/similar/t2"])
+def test_every_route_is_503_before_startup(path):
+    # Routes other than /health used to fail with a KeyError (a 500) before the artifacts loaded.
+    assert TestClient(api_main.app).get(path).status_code == 503
 
 
 def test_samples(client, als):
@@ -143,8 +137,41 @@ def test_recommend(client):
     body = resp.json()
     assert body["seed_track_id"] == "t1"
     assert len(body["recommendations"]) == 3
-    assert all(r["artist"].startswith("Artist") for r in body["recommendations"])
+    for rec in body["recommendations"]:
+        # Catalog names as they are, not the key title-cased ("artist 3", not "Artist 3").
+        assert rec["artist"].startswith("artist ") and rec["track_name"].startswith("song ")
+        assert rec["join_key"] == f"{rec['normalized_artist']}|||{rec['normalized_track']}"
     assert client.get("/recommend/unknown").status_code == 404
+
+
+def test_recommendation_names_are_real_or_null():
+    # The names used to be rebuilt from the join key: "AC/DC" came back as "Ac Dc" and
+    # "Don't Cry" as "Don T Cry".
+    acdc = join_key("AC/DC", "Back In Black")
+    names = {acdc: ("Back In Black", "AC/DC")}
+    found = api_main.recommendation_for(acdc, names)
+    assert (found.track_name, found.artist) == ("Back In Black", "AC/DC")
+    assert (found.normalized_artist, found.normalized_track) == ("ac dc", "back in black")
+    missing = api_main.recommendation_for(join_key("Guns N' Roses", "Don't Cry"), names)
+    assert missing.track_name is None and missing.artist is None
+    assert (missing.normalized_artist, missing.normalized_track) == ("guns n roses", "don t cry")
+
+
+def test_seed_tracks_are_mapped_through_the_join_key():
+    # joined_train.parquet can hold the other id of a tied duplicate ("old-a" here), which the
+    # API's content index does not know; the join_key always maps to the API's own id.
+    # A key that is no longer in the catalog keeps its stored id when the index has it (u4),
+    # and the user gets no seed when neither is known (u3).
+    tracks = pd.DataFrame({"track_id": ["t-a", "t-b"], "join_key": ["a|||x", "b|||y"]})
+    joined = pd.DataFrame(
+        {
+            "user_id": ["u1", "u1", "u2", "u3", "u4"],
+            "timestamp": [2, 1, 5, 7, 3],
+            "join_key": ["a|||x", "b|||y", "b|||y", "gone|||key", "old|||key"],
+            "track_id": ["old-a", "old-b", "old-b", "old-c", "t-b"],
+        }
+    )
+    assert api_main.last_seed_per_user(joined, tracks) == {"u1": "t-a", "u2": "t-b", "u4": "t-b"}
 
 
 def test_similar(client):
