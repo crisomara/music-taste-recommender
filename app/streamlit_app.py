@@ -271,18 +271,12 @@ REQUIRED_COLUMNS = {"track_id", "track_name", "artists", "primary_artist", "mood
 
 @st.cache_resource
 def load_state():
-    interactions_dir = ensure_artifacts([LARGE_CATALOG_FILE])
-    catalog_path = interactions_dir / LARGE_CATALOG_FILE
-    tracks = pd.read_parquet(catalog_path)
-
-    if not REQUIRED_COLUMNS.issubset(tracks.columns):
-        # A previous deploy's copy of this file can survive a redeploy (Streamlit
-        # Cloud's filesystem persists outside git-tracked paths), so a schema change
-        # here silently serves stale data instead of the current build's version.
-        # Delete it and force a fresh download from Hugging Face Hub.
-        catalog_path.unlink()
-        interactions_dir = ensure_artifacts([LARGE_CATALOG_FILE])
-        tracks = pd.read_parquet(interactions_dir / LARGE_CATALOG_FILE)
+    # ensure_artifacts always resolves the file at the pinned Hub revision, so a copy left
+    # by an earlier deploy cannot be served; a missing column means the pin is wrong.
+    tracks = pd.read_parquet(ensure_artifacts([LARGE_CATALOG_FILE]) / LARGE_CATALOG_FILE)
+    missing = REQUIRED_COLUMNS - set(tracks.columns)
+    if missing:
+        raise ValueError(f"{LARGE_CATALOG_FILE} at the pinned revision lacks columns {sorted(missing)}")
 
     scaler = StandardScaler()
     feature_matrix = scaler.fit_transform(tracks[FEATURES])
