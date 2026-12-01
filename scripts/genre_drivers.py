@@ -30,12 +30,15 @@ from matplotlib.ticker import PercentFormatter
 from src.data_loading import AUDIO_FEATURES, load_spotify_tracks
 
 FIGURES = ROOT / "reports" / "figures"
-HIGHLIGHT, MUTED = "#1DB954", "#B3B3B3"
+# Both fills are at least 3:1 against the white background (3.04:1 and 3.07:1). They are close
+# to each other, so colour is not what carries the ranking: every bar is labelled with its value.
+HIGHLIGHT, MUTED = "#1BAA4D", "#939393"
 N_HIGHLIGHT = 6  # the leading group, all between 44% and 51% on the committed CSV
-LABELLED = {"valence", "tempo"}  # discussed in the case study, labelled as well
 
 
 def genre_drivers(tracks: pd.DataFrame) -> pd.DataFrame:
+    """Eta squared per audio feature (share of its variance between genres), highest first,
+    plus the raw-unit variance of the genre means that notebook 02 ranked by."""
     features = tracks[AUDIO_FEATURES]
     by_genre = features.groupby(tracks["track_genre"])
     means = by_genre.mean()
@@ -55,7 +58,13 @@ def genre_drivers(tracks: pd.DataFrame) -> pd.DataFrame:
     return table
 
 
+def bar_label(value: float) -> str:
+    """Whole percent, or one decimal below 1% so key does not read as 1%."""
+    return f"{value:.1%}" if value < 0.01 else f"{value:.0%}"
+
+
 def draw(table: pd.DataFrame, path: Path) -> None:
+    """Horizontal bar chart of eta squared, every bar labelled with its value."""
     order = table.sort_values("eta_squared")
     top = set(table.index[:N_HIGHLIGHT])
     colors = [HIGHLIGHT if f in top else MUTED for f in order.index]
@@ -63,8 +72,7 @@ def draw(table: pd.DataFrame, path: Path) -> None:
     fig, ax = plt.subplots(figsize=(8.8, 5.8), dpi=150)
     ax.barh(order.index, order["eta_squared"], color=colors, height=0.8)
     for feature, value in order["eta_squared"].items():
-        if feature in top or feature in LABELLED:
-            ax.text(value + 0.008, feature, f"{value:.0%}", va="center", fontsize=10, color="#333333")
+        ax.text(value + 0.008, feature, bar_label(value), va="center", fontsize=10, color="#333333")
     ax.set_xlim(0, max(0.6, order["eta_squared"].max() * 1.15))
     ax.xaxis.set_major_formatter(PercentFormatter(xmax=1, decimals=0))
     ax.set_xlabel("Share of the trait's variation that lies between genres")

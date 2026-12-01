@@ -90,44 +90,11 @@ def label_cluster(centroid: pd.Series, global_mean: pd.Series, global_std: pd.Se
     return " & ".join(words)
 
 
-def main() -> None:
-    import kagglehub
-
-    print("Downloading source dataset from Kaggle...")
-    dataset_path = Path(kagglehub.dataset_download("rodolfofigueroa/spotify-12m-songs"))
-    csv_path = dataset_path / "tracks_features.csv"
-
-    print("Loading raw CSV...")
-    df = pd.read_csv(
-        csv_path,
-        usecols=["id", "name", "artists"] + FEATURES,
-    )
-    df = df.rename(columns={"id": "track_id", "name": "track_name"})
-    parsed = df["artists"].map(parse_artists)
-    df["artists"] = parsed.map(lambda p: p[0])
-    df["primary_artist"] = parsed.map(lambda p: p[1])
-    df["track_name"] = df["track_name"].astype(str).str.strip()
-
-    df = df.dropna(subset=["track_name"])
-    before_junk_filter = len(df)
-    df = df[(df["track_name"] != "") & (df["primary_artist"] != "") & (df["artists"] != "")]
-    print(f"Dropped {before_junk_filter - len(df):,} rows with empty/unparseable track or artist names.")
-
-    print(f"{len(df):,} rows remaining. Deduplicating...")
-    df["join_key"] = [join_key(a, t) for a, t in zip(df["artists"], df["track_name"])]
-    df = df.drop_duplicates("join_key").drop(columns=["join_key"]).reset_index(drop=True)
-    print(f"{len(df):,} rows after dedup.")
-
-    print("Clustering by audio features...")
-    scaler = StandardScaler()
-    scaled = scaler.fit_transform(df[FEATURES])
-
-    kmeans = KMeans(n_clusters=N_CLUSTERS, random_state=42, n_init=10)
-    df["cluster_id"] = kmeans.fit_predict(scaled)
-
+def unique_cluster_labels(df: pd.DataFrame, cluster_ids: pd.Series) -> dict[int, str]:
+    """One label per cluster id, made unique when two clusters land on the same words."""
     global_mean = df[FEATURES].mean()
     global_std = df[FEATURES].std()
-    centroids = {cid: df.loc[df["cluster_id"] == cid, FEATURES].mean() for cid in range(N_CLUSTERS)}
+    centroids = {cid: df.loc[cluster_ids == cid, FEATURES].mean() for cid in sorted(cluster_ids.unique())}
     cluster_labels = {cid: label_cluster(centroid, global_mean, global_std) for cid, centroid in centroids.items()}
 
     # Disambiguate collisions (different clusters landing on the same word combo) by
@@ -151,16 +118,68 @@ def main() -> None:
             label_counts[label] = label_counts.get(label, 0) + 1
             if label_counts[label] > 1:
                 cluster_labels[cid] = f"{label} ({label_counts[label]})"
+    return cluster_labels
 
-    df["mood"] = df["cluster_id"].map(cluster_labels)
 
-    print("Cluster sizes and labels:")
-    print(df["mood"].value_counts())
+def download_source() -> Path:
+    """Downloads the Kaggle dataset (needs KAGGLE_TOKEN) and returns the tracks CSV."""
+    import kagglehub
 
+    print("Downloading source dataset from Kaggle...")
+    return Path(kagglehub.dataset_download("rodolfofigueroa/spotify-12m-songs")) / "tracks_features.csv"
+
+
+def load_raw(csv_path: Path) -> pd.DataFrame:
+    print("Loading raw CSV...")
+    df = pd.read_csv(csv_path, usecols=["id", "name", "artists"] + FEATURES)
+    return df.rename(columns={"id": "track_id", "name": "track_name"})
+
+
+def clean_names(df: pd.DataFrame) -> pd.DataFrame:
+    """Parses the artists column and drops rows without a usable title or artist.
+
+    Missing titles are dropped before the column is turned into text: astype(str) turns a
+    missing value into the string "nan" under pandas 2, which no later filter caught."""
+    parsed = df["artists"].map(parse_artists)
+    df = df.assign(artists=parsed.map(lambda p: p[0]), primary_artist=parsed.map(lambda p: p[1]))
+    before = len(df)
+    df = df.dropna(subset=["track_name"])
+    df = df.assign(track_name=df["track_name"].astype(str).str.strip())
+    df = df[(df["track_name"] != "") & (df["primary_artist"] != "") & (df["artists"] != "")]
+    print(f"Dropped {before - len(df):,} rows with missing, empty or unparseable track or artist names.")
+    return df
+
+
+def dedup(df: pd.DataFrame) -> pd.DataFrame:
+    print(f"{len(df):,} rows remaining. Deduplicating...")
+    keys = [join_key(a, t) for a, t in zip(df["artists"], df["track_name"])]
+    df = df.assign(join_key=keys).drop_duplicates("join_key").drop(columns=["join_key"]).reset_index(drop=True)
+    print(f"{len(df):,} rows after dedup.")
+    return df
+
+
+def cluster(df: pd.DataFrame) -> pd.Series:
+    """KMeans cluster id per track, from its standardized audio features."""
+    print("Clustering by audio features...")
+    scaled = StandardScaler().fit_transform(df[FEATURES])
+    kmeans = KMeans(n_clusters=N_CLUSTERS, random_state=42, n_init=10)
+    return pd.Series(kmeans.fit_predict(scaled), index=df.index)
+
+
+def save(df: pd.DataFrame) -> None:
     out_path = PROJECT_ROOT / "data" / "raw" / "interactions" / "large_catalog.parquet"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    df.drop(columns=["cluster_id"]).to_parquet(out_path, index=False)
+    df.to_parquet(out_path, index=False)
     print(f"Saved {len(df):,} rows to {out_path} ({out_path.stat().st_size / 1e6:.1f} MB)")
+
+
+def main() -> None:
+    df = dedup(clean_names(load_raw(download_source())))
+    cluster_ids = cluster(df)
+    df["mood"] = cluster_ids.map(unique_cluster_labels(df, cluster_ids))
+    print("Cluster sizes and labels:")
+    print(df["mood"].value_counts())
+    save(df)
 
 
 if __name__ == "__main__":
